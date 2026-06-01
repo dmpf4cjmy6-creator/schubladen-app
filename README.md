@@ -33,7 +33,7 @@ Alle Dateien in diesen Ordner direkt auf GitHub hochladen:
 
 Nach ~1 Minute ist die App erreichbar unter:
 ```
-https://DEIN-USERNAME.github.io/schubladen-app/
+https://dmpf4cjmy6-creator.github.io/schubladen-app/
 ```
 
 ### 4. App auf iPhone installieren
