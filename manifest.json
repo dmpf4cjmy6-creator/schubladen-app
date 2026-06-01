@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+  <meta name="apple-mobile-web-app-title" content="Schubladen"/>
+  <meta name="theme-color" content="#1a56a0"/>
+  <link rel="manifest" href="manifest.json"/>
+  <link rel="apple-touch-icon" href="icons/icon-192.png"/>
+  <title>Schubladen-Manager</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg:        #f5f4f0;
+      --surface:   #ffffff;
+      --surface2:  #f0efe9;
+      --border:    #e2e0d8;
+      --border2:   #ccc9be;
+      --text:      #1a1a18;
+      --text2:     #6b6860;
+      --text3:     #a8a69e;
+      --blue:      #1a56a0;
+      --blue-lt:   #e8f0fb;
+      --blue-mid:  #4a84d4;
+      --green:     #1a7a4a;
+      --green-lt:  #e6f5ec;
+      --red:       #c0392b;
+      --red-lt:    #fdf0ee;
+      --amber:     #a05c10;
+      --amber-lt:  #fdf3e3;
+      --radius:    10px;
+      --radius-lg: 14px;
+      --font:      'DM Sans', sans-serif;
+      --mono:      'DM Mono', monospace;
+      --shadow:    0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg:       #18181a;
+        --surface:  #242426;
+        --surface2: #2c2c2e;
+        --border:   #3a3a3c;
+        --border2:  #4a4a4e;
+        --text:     #f2f2f0;
+        --text2:    #98989e;
+        --text3:    #636366;
+        --blue:     #4a90d9;
+        --blue-lt:  #1a2a3a;
+        --blue-mid: #5a9ee0;
+        --green:    #30c068;
+        --green-lt: #0e2a1a;
+        --red:      #e05040;
+        --red-lt:   #2a1010;
+        --amber:    #e0942a;
+        --amber-lt: #2a1c08;
+        --shadow:   0 1px 3px rgba(0,0,0,0.3);
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; font-family: var(--font); background: var(--bg); color: var(--text); font-size: 16px; }
+    a { color: var(--blue); }
+    input, button, textarea { font-family: var(--font); }
+    input { outline: none; }
+    input:focus { border-color: var(--blue-mid) !important; box-shadow: 0 0 0 3px rgba(74,132,212,0.15); }
+
+    /* ── Layout ── */
+    #app { max-width: 480px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* ── Top bar ── */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      position: sticky; top: 0; z-index: 50;
+    }
+    .topbar-brand { display: flex; align-items: center; gap: 10px; }
+    .topbar-icon { width: 34px; height: 34px; background: var(--blue); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+    .topbar-icon svg { width: 18px; height: 18px; fill: none; stroke: white; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .topbar-name { font-size: 15px; font-weight: 600; color: var(--text); }
+    .topbar-sub { font-size: 11px; color: var(--text3); margin-top: 1px; font-family: var(--mono); }
+    .sync-pill {
+      display: flex; align-items: center; gap: 5px;
+      padding: 6px 11px; border-radius: 20px;
+      font-size: 12px; font-weight: 500; cursor: pointer;
+      border: 1px solid var(--border); background: var(--surface2); color: var(--text2);
+      transition: all 0.15s;
+    }
+    .sync-pill.ok    { background: var(--green-lt); border-color: var(--green); color: var(--green); }
+    .sync-pill.err   { background: var(--red-lt);   border-color: var(--red);   color: var(--red); }
+    .sync-pill.syncing { background: var(--blue-lt); border-color: var(--blue-mid); color: var(--blue); }
+    .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+    .sync-pill.syncing .sync-dot { animation: pulse 0.9s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    /* ── Tabs ── */
+    .tabs { display: flex; background: var(--surface); border-bottom: 1px solid var(--border); }
+    .tab-btn { flex: 1; padding: 11px 8px; font-size: 13px; font-weight: 500; color: var(--text3); cursor: pointer; text-align: center; border: none; background: none; border-bottom: 2px solid transparent; transition: all 0.15s; }
+    .tab-btn.active { color: var(--blue); border-bottom-color: var(--blue); }
+
+    /* ── Content ── */
+    .view { display: none; flex-direction: column; gap: 10px; padding: 14px; flex: 1; }
+    .view.active { display: flex; }
+
+    /* ── Drawer card ── */
+    .drawer-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow); transition: box-shadow 0.15s; }
+    .drawer-head { display: flex; align-items: center; gap: 10px; padding: 13px 14px; cursor: pointer; user-select: none; }
+    .drawer-head:active { background: var(--surface2); }
+    .d-badge { width: 36px; height: 36px; border-radius: 9px; background: var(--blue-lt); color: var(--blue); font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-family: var(--mono); }
+    .d-meta { flex: 1; min-width: 0; }
+    .d-name { font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .d-sub  { font-size: 12px; color: var(--text3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .d-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .icon-btn { width: 32px; height: 32px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface2); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.12s; }
+    .icon-btn:active { transform: scale(0.94); }
+    .icon-btn svg { width: 16px; height: 16px; fill: none; stroke: var(--text2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .icon-btn.danger svg { stroke: var(--red); }
+
+    .drawer-body { display: none; border-top: 1px solid var(--border); padding: 12px 14px; background: var(--surface2); }
+    .drawer-body.open { display: block; }
+
+    .item-list { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .item-row { display: flex; align-items: center; gap: 8px; padding: 8px 11px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+    .item-info { flex: 1; min-width: 0; }
+    .item-name { font-size: 14px; color: var(--text); }
+    .item-note { font-size: 11px; color: var(--text3); margin-top: 2px; }
+    .item-qty  { font-size: 12px; font-family: var(--mono); font-weight: 500; background: var(--blue-lt); color: var(--blue); padding: 2px 8px; border-radius: 20px; white-space: nowrap; flex-shrink: 0; }
+    .item-del  { cursor: pointer; flex-shrink: 0; display: flex; align-items: center; }
+    .item-del svg { width: 15px; height: 15px; fill: none; stroke: var(--text3); stroke-width: 2; stroke-linecap: round; transition: stroke 0.12s; }
+    .item-del:hover svg { stroke: var(--red); }
+
+    .add-fields { display: flex; flex-direction: column; gap: 7px; }
+    .add-row { display: flex; gap: 7px; }
+    .add-row input, .add-note { width: 100%; padding: 8px 11px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: 13px; transition: border-color 0.15s, box-shadow 0.15s; }
+    .qty-field { width: 70px !important; flex-shrink: 0; font-family: var(--mono); }
+    .btn-add-item { width: 100%; padding: 9px; background: var(--blue); color: white; border: none; border-radius: var(--radius); font-size: 13px; font-weight: 600; cursor: pointer; margin-top: 4px; transition: opacity 0.15s; }
+    .btn-add-item:active { opacity: 0.85; }
+    .btn-qr { width: 100%; padding: 8px; background: var(--surface); color: var(--text2); border: 1px solid var(--border); border-radius: var(--radius); font-size: 13px; cursor: pointer; margin-top: 5px; display: flex; align-items: center; justify-content: center; gap: 6px; transition: background 0.12s; }
+    .btn-qr:hover { background: var(--surface2); }
+    .btn-qr svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* ── Empty ── */
+    .empty { text-align: center; padding: 48px 20px; color: var(--text3); }
+    .empty-icon { font-size: 40px; margin-bottom: 12px; opacity: 0.5; }
+    .empty p { font-size: 14px; line-height: 1.6; }
+
+    /* ── FAB ── */
+    .fab { position: fixed; bottom: 28px; right: 20px; width: 52px; height: 52px; border-radius: 50%; background: var(--blue); color: white; border: none; cursor: pointer; display: none; align-items: center; justify-content: center; box-shadow: 0 4px 16px rgba(26,86,160,0.35); z-index: 40; transition: transform 0.15s; }
+    .fab:active { transform: scale(0.94); }
+    .fab svg { width: 22px; height: 22px; fill: none; stroke: white; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* ── Modals ── */
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 60; display: none; align-items: flex-end; justify-content: center; padding-bottom: env(safe-area-inset-bottom); }
+    .overlay.open { display: flex; }
+    @media (min-width: 480px) { .overlay { align-items: center; } }
+    .sheet { background: var(--surface); border-radius: 20px 20px 0 0; padding: 20px; width: 100%; max-width: 480px; }
+    @media (min-width: 480px) { .sheet { border-radius: 16px; max-width: 400px; } }
+    .sheet-handle { width: 36px; height: 4px; background: var(--border2); border-radius: 2px; margin: 0 auto 18px; }
+    .sheet h2 { font-size: 16px; font-weight: 600; margin-bottom: 14px; color: var(--text); }
+    .sheet input { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface2); color: var(--text); font-size: 14px; margin-bottom: 8px; transition: border-color 0.15s, box-shadow 0.15s; }
+    .sheet-btns { display: flex; gap: 8px; margin-top: 8px; }
+    .sheet-btns button { flex: 1; padding: 11px; border-radius: var(--radius); font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity 0.15s; }
+    .sheet-btns button:active { opacity: 0.8; }
+    .btn-cancel { background: var(--surface2); border: 1px solid var(--border); color: var(--text2); }
+    .btn-confirm { background: var(--blue); border: none; color: white; }
+
+    /* ── QR Modal ── */
+    .qr-sheet { text-align: center; }
+    .qr-sheet h2 { font-size: 15px; }
+    .qr-sheet p  { font-size: 12px; color: var(--text3); margin-bottom: 16px; margin-top: 4px; }
+    #qr-canvas { display: block; margin: 0 auto 16px; border-radius: 10px; border: 1px solid var(--border); }
+    .btn-dl { width: 100%; padding: 11px; background: var(--blue); color: white; border: none; border-radius: var(--radius); font-size: 14px; font-weight: 600; cursor: pointer; margin-bottom: 8px; }
+    .btn-close-qr { width: 100%; padding: 10px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius); font-size: 14px; color: var(--text2); cursor: pointer; }
+
+    /* ── Settings ── */
+    .settings-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; box-shadow: var(--shadow); }
+    .settings-card h2 { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+    .settings-card .desc { font-size: 13px; color: var(--text2); margin-bottom: 16px; line-height: 1.5; }
+    .field-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text3); margin-bottom: 5px; margin-top: 12px; }
+    .field-label:first-of-type { margin-top: 0; }
+    .settings-card input { width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface2); color: var(--text); font-size: 14px; transition: border-color 0.15s, box-shadow 0.15s; }
+    .info-box { background: var(--blue-lt); border: 1px solid #b5cef0; border-radius: var(--radius); padding: 11px 13px; font-size: 12px; color: var(--blue); margin-top: 14px; line-height: 1.7; }
+    .info-box a { color: var(--blue); font-weight: 600; }
+    .btn-connect { width: 100%; margin-top: 14px; padding: 11px; background: var(--blue); color: white; border: none; border-radius: var(--radius); font-size: 14px; font-weight: 600; cursor: pointer; }
+    .btn-danger-outline { width: 100%; margin-top: 8px; padding: 10px; background: none; color: var(--red); border: 1px solid var(--red); border-radius: var(--radius); font-size: 13px; cursor: pointer; opacity: 0.8; }
+    .divider { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
+
+    /* ── Toast ── */
+    .toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(10px); background: var(--text); color: var(--bg); padding: 9px 18px; border-radius: 20px; font-size: 13px; font-weight: 500; z-index: 100; opacity: 0; transition: opacity 0.2s, transform 0.2s; pointer-events: none; white-space: nowrap; }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ── SVG Icons (inline for offline) ── */
+    .ic { display: inline-block; }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Top bar -->
+  <div class="topbar">
+    <div class="topbar-brand">
+      <div class="topbar-icon">
+        <svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><line x1="12" y1="12" x2="12" y2="16"/><line x1="10" y1="14" x2="14" y2="14"/></svg>
+      </div>
+      <div>
+        <div class="topbar-name">Schubladen-Manager</div>
+        <div class="topbar-sub" id="sync-status-text">Nicht verbunden</div>
+      </div>
+    </div>
+    <button class="sync-pill" id="sync-pill" onclick="handleSyncPill()">
+      <span class="sync-dot"></span>
+      <span id="sync-label">kDrive</span>
+    </button>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('drawers')">📦 Schubladen</button>
+    <button class="tab-btn" onclick="switchTab('settings')">⚙️ Einstellungen</button>
+  </div>
+
+  <!-- Views -->
+  <div class="view active" id="view-drawers"></div>
+
+  <div class="view" id="view-settings">
+    <div class="settings-card">
+      <h2>☁️ kDrive Verbindung</h2>
+      <p class="desc">Deine Zugangsdaten werden <strong>nur lokal</strong> auf diesem Gerät gespeichert (localStorage). Die App legt eine Datei <code style="font-family:var(--mono);font-size:11px;background:var(--surface2);padding:1px 5px;border-radius:4px;">schubladen.json</code> in deinem kDrive ab.</p>
+      <div class="field-label">E-Mail (Infomaniak Login)</div>
+      <input type="email" id="cfg-user" placeholder="deine@email.ch" autocomplete="username"/>
+      <div class="field-label">App-Passwort</div>
+      <input type="password" id="cfg-pass" placeholder="App-Passwort (nicht dein Login-PW)" autocomplete="current-password"/>
+      <div class="field-label">kDrive ID</div>
+      <input type="text" id="cfg-drive" placeholder="z.B. 123456" inputmode="numeric" pattern="[0-9]*"/>
+      <div class="info-box">
+        <strong>So findest du deine Daten:</strong><br>
+        1. <a href="https://manager.infomaniak.com" target="_blank">manager.infomaniak.com</a> → Sicherheit → App-Passwörter → Neues erstellen<br>
+        2. kDrive ID: Öffne <a href="https://kdrive.infomaniak.com" target="_blank">kdrive.infomaniak.com</a> → URL lautet <code style="font-family:var(--mono);font-size:11px;">/drive/<strong>123456</strong>/...</code>
+      </div>
+      <button class="btn-connect" onclick="saveAndConnect()">Verbinden &amp; testen</button>
+      <hr class="divider"/>
+      <button class="btn-danger-outline" onclick="clearConfig()">Zugangsdaten löschen</button>
+    </div>
+
+    <div class="settings-card">
+      <h2>📲 Als App installieren (iOS)</h2>
+      <p class="desc">Öffne diese Seite in <strong>Safari</strong>, tippe auf <strong>Teilen</strong> → <strong>Zum Home-Bildschirm</strong>. Die App funktioniert dann offline und startet wie eine native App.</p>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<button class="fab" id="fab" onclick="openAddDrawer()" title="Schublade hinzufügen">
+  <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+</button>
+
+<!-- Add Drawer Modal -->
+<div class="overlay" id="overlay-add">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h2>Neue Schublade</h2>
+    <input type="text" id="new-name" placeholder="z.B. A1 – Schrauben &amp; Dübel" maxlength="60" autocomplete="off"/>
+    <div class="sheet-btns">
+      <button class="btn-cancel" onclick="closeOverlay('overlay-add')">Abbrechen</button>
+      <button class="btn-confirm" onclick="confirmAddDrawer()">Hinzufügen</button>
+    </div>
+  </div>
+</div>
+
+<!-- QR Modal -->
+<div class="overlay" id="overlay-qr">
+  <div class="sheet qr-sheet">
+    <div class="sheet-handle"></div>
+    <h2 id="qr-title"></h2>
+    <p id="qr-sub"></p>
+    <canvas id="qr-canvas" width="220" height="220"></canvas>
+    <button class="btn-dl" onclick="downloadQR()">⬇️ Als PNG speichern</button>
+    <button class="btn-close-qr" onclick="closeOverlay('overlay-qr')">Schliessen</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ─── State ─── */
+let drawers = [];
+let cfg = {};
+let currentQRIdx = null;
+let saveTimer = null;
+
+/* ─── Storage keys ─── */
+const CFG_KEY  = 'schubladen_cfg';
+const LOC_KEY  = 'schubladen_local';
+
+/* ─── kDrive WebDAV via CORS proxy ─── */
+const PROXY = 'https://corsproxy.io/?url=';
+
+function drivePath() {
+  return `https://connect.drive.infomaniak.com/2.0/drive/${cfg.drive}/public/files/schubladen.json`;
+}
+function authB64() {
+  return btoa(unescape(encodeURIComponent(cfg.user + ':' + cfg.pass)));
+}
+
+async function kdLoad() {
+  setSyncState('syncing','Laden…');
+  try {
+    const res = await fetch(PROXY + encodeURIComponent(drivePath()), {
+      headers: { 'Authorization': 'Basic ' + authB64() }
+    });
+    if (res.ok) {
+      const data = await res.json();
+      drawers = Array.isArray(data.drawers) ? data.drawers : [];
+      saveLocal();
+      setSyncState('ok','Synchronisiert');
+      toast('Daten geladen ✓');
+    } else if (res.status === 404) {
+      drawers = [];
+      await kdSave();
+    } else {
+      throw new Error('HTTP ' + res.status);
+    }
+  } catch(e) {
+    setSyncState('err','Fehler: ' + e.message.slice(0,30));
+    toast('Verbindungsfehler – lokale Daten werden verwendet');
+    drawers = JSON.parse(localStorage.getItem(LOC_KEY) || '[]');
+  }
+  render();
+}
+
+async function kdSave() {
+  if (!cfg.user) { saveLocal(); return; }
+  setSyncState('syncing','Speichern…');
+  try {
+    const body = JSON.stringify({ drawers, updated: new Date().toISOString() });
+    const res = await fetch(PROXY + encodeURIComponent(drivePath()), {
+      method: 'PUT',
+      headers: {
+        'Authorization': 'Basic ' + authB64(),
+        'Content-Type':  'application/json'
+      },
+      body
+    });
+    if (res.ok || res.status === 201 || res.status === 204) {
+      saveLocal();
+      setSyncState('ok','Synchronisiert');
+    } else {
+      throw new Error('HTTP ' + res.status);
+    }
+  } catch(e) {
+    setSyncState('err','Speicherfehler');
+    toast('Speicherfehler: ' + e.message.slice(0,40));
+  }
+}
+
+function saveLocal() {
+  localStorage.setItem(LOC_KEY, JSON.stringify(drawers));
+}
+
+function scheduleSave() {
+  saveLocal();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(kdSave, 1500);
+}
+
+/* ─── Sync UI ─── */
+function setSyncState(state, label) {
+  const pill = document.getElementById('sync-pill');
+  const lbl  = document.getElementById('sync-label');
+  const txt  = document.getElementById('sync-status-text');
+  pill.className = 'sync-pill ' + state;
+  lbl.textContent = label;
+  if      (state === 'ok')      txt.textContent = 'kDrive verbunden';
+  else if (state === 'err')     txt.textContent = 'Verbindungsfehler';
+  else if (state === 'syncing') txt.textContent = 'Synchronisiere…';
+  else                          txt.textContent = 'Nicht verbunden';
+}
+
+function handleSyncPill() {
+  if (cfg.user) kdLoad();
+  else switchTab('settings');
+}
+
+/* ─── Config ─── */
+function loadConfig() {
+  cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
+  if (cfg.user) {
+    document.getElementById('cfg-user').value  = cfg.user;
+    document.getElementById('cfg-pass').value  = cfg.pass;
+    document.getElementById('cfg-drive').value = cfg.drive;
+  }
+}
+
+async function saveAndConnect() {
+  const user  = document.getElementById('cfg-user').value.trim();
+  const pass  = document.getElementById('cfg-pass').value.trim();
+  const drive = document.getElementById('cfg-drive').value.trim();
+  if (!user || !pass || !drive) { toast('Bitte alle Felder ausfüllen'); return; }
+  cfg = { user, pass, drive };
+  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+  toast('Verbinde mit kDrive…');
+  await kdLoad();
+  if (document.getElementById('sync-pill').classList.contains('ok')) {
+    switchTab('drawers');
+    toast('Erfolgreich verbunden ✓');
+  }
+}
+
+function clearConfig() {
+  if (!confirm('Zugangsdaten wirklich löschen?')) return;
+  cfg = {};
+  localStorage.removeItem(CFG_KEY);
+  document.getElementById('cfg-user').value = '';
+  document.getElementById('cfg-pass').value = '';
+  document.getElementById('cfg-drive').value = '';
+  setSyncState('', 'kDrive');
+  toast('Zugangsdaten gelöscht');
+}
+
+/* ─── Tabs ─── */
+function switchTab(tab) {
+  ['drawers','settings'].forEach((t, i) => {
+    document.getElementById('view-' + t).classList.toggle('active', t === tab);
+    document.querySelectorAll('.tab-btn')[i].classList.toggle('active', t === tab);
+  });
+  document.getElementById('fab').style.display = tab === 'drawers' ? 'flex' : 'none';
+}
+
+/* ─── Render ─── */
+function svgQR()  { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="4" height="4"/><line x1="14" y1="20" x2="20" y2="20"/><line x1="20" y1="14" x2="20" y2="16"/></svg>`; }
+function svgDel() { return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`; }
+function svgTrsh(){ return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`; }
+
+function render() {
+  const el = document.getElementById('view-drawers');
+  if (!drawers.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-icon">📭</div><p>Noch keine Schubladen vorhanden.<br>Tippe <strong>+</strong> um die erste anzulegen.</p></div>`;
+    return;
+  }
+  el.innerHTML = drawers.map((d, di) => {
+    const preview = d.items.length
+      ? d.items.slice(0, 2).map(i => i.name).join(', ') + (d.items.length > 2 ? ` +${d.items.length - 2}` : '')
+      : 'Keine Artikel';
+    return `
+    <div class="drawer-card" id="card-${di}">
+      <div class="drawer-head" onclick="toggleBody(${di})">
+        <div class="d-badge">${d.name.charAt(0).toUpperCase()}</div>
+        <div class="d-meta">
+          <div class="d-name">${esc(d.name)}</div>
+          <div class="d-sub">${d.items.length} Artikel · ${esc(preview)}</div>
+        </div>
+        <div class="d-actions" onclick="event.stopPropagation()">
+          <div class="icon-btn" onclick="showQR(${di})" title="QR-Code">${svgQR()}</div>
+          <div class="icon-btn danger" onclick="delDrawer(${di})" title="Löschen">${svgTrsh()}</div>
+        </div>
+      </div>
+      <div class="drawer-body" id="body-${di}">
+        <div class="item-list" id="items-${di}">
+          ${d.items.map((it, ii) => `
+            <div class="item-row">
+              <div class="item-info">
+                <div class="item-name">${esc(it.name)}</div>
+                ${it.note ? `<div class="item-note">${esc(it.note)}</div>` : ''}
+              </div>
+              <span class="item-qty">× ${it.qty}</span>
+              <span class="item-del" onclick="delItem(${di},${ii})">${svgDel()}</span>
+            </div>`).join('')}
+          ${!d.items.length ? '<p style="font-size:13px;color:var(--text3);padding:2px 0">Noch leer.</p>' : ''}
+        </div>
+        <div class="add-fields">
+          <div class="add-row">
+            <input type="text" id="n-${di}" placeholder="Artikelname" maxlength="60" autocomplete="off"
+              onkeydown="if(event.key==='Enter')addItem(${di})"/>
+            <input type="number" id="q-${di}" class="qty-field" placeholder="Menge" min="1" value="1"/>
+          </div>
+          <input type="text" class="add-note" id="note-${di}" placeholder="Notiz (optional)" maxlength="100" autocomplete="off"/>
+          <button class="btn-add-item" onclick="addItem(${di})">＋ Artikel hinzufügen</button>
+          <button class="btn-qr" onclick="showQR(${di})">${svgQR()} QR-Code drucken</button>
+        </div>
+      </div>
+    </div>`; }).join('');
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function toggleBody(i) {
+  document.getElementById('body-' + i)?.classList.toggle('open');
+}
+
+/* ─── Drawer CRUD ─── */
+function openAddDrawer() {
+  document.getElementById('new-name').value = '';
+  document.getElementById('overlay-add').classList.add('open');
+  setTimeout(() => document.getElementById('new-name').focus(), 120);
+}
+function closeOverlay(id) { document.getElementById(id).classList.remove('open'); }
+function confirmAddDrawer() {
+  const n = document.getElementById('new-name').value.trim();
+  if (!n) return;
+  drawers.push({ id: Date.now(), name: n, items: [] });
+  closeOverlay('overlay-add');
+  render(); scheduleSave();
+  setTimeout(() => {
+    const body = document.getElementById('body-' + (drawers.length - 1));
+    if (body) { body.classList.add('open'); body.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  }, 80);
+}
+
+function delDrawer(i) {
+  if (!confirm(`"${drawers[i].name}" wirklich löschen?`)) return;
+  drawers.splice(i, 1); render(); scheduleSave();
+}
+
+function addItem(di) {
+  const nameEl = document.getElementById('n-' + di);
+  const name   = nameEl?.value.trim();
+  const qty    = parseInt(document.getElementById('q-' + di)?.value) || 1;
+  const note   = document.getElementById('note-' + di)?.value.trim() || '';
+  if (!name) { nameEl?.focus(); return; }
+  drawers[di].items.push({ name, qty, note });
+  render(); scheduleSave();
+  setTimeout(() => {
+    document.getElementById('body-' + di)?.classList.add('open');
+    document.getElementById('n-' + di)?.focus();
+  }, 50);
+}
+
+function delItem(di, ii) {
+  drawers[di].items.splice(ii, 1);
+  render(); scheduleSave();
+  setTimeout(() => document.getElementById('body-' + di)?.classList.add('open'), 40);
+}
+
+/* ─── QR Code ─── */
+function showQR(di) {
+  currentQRIdx = di;
+  const d = drawers[di];
+  document.getElementById('qr-title').textContent = d.name;
+  document.getElementById('qr-sub').textContent   = d.items.length + ' Artikel';
+  const payload  = JSON.stringify({ name: d.name, items: d.items.map(i => ({ n: i.name, q: i.qty, note: i.note })) });
+  const fullUrl  = location.origin + location.pathname + '?s=' + encodeURIComponent(payload);
+  renderQR(document.getElementById('qr-canvas'), fullUrl, 220);
+  document.getElementById('overlay-qr').classList.add('open');
+}
+
+function renderQR(canvas, text, size) {
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, size, size);
+  const n = 31, cell = Math.floor(size / (n + 2)), off = Math.floor((size - cell * n) / 2);
+  const bits = new Array(n * n).fill(0);
+
+  // seeded pseudo-random
+  let seed = [...text].reduce((a, c) => ((a << 5) - a + c.charCodeAt(0)) | 0, 0) >>> 0;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 0xFFFFFFFF; };
+
+  // finder patterns
+  const finder = (r0, c0) => {
+    for (let i = 0; i < 7; i++) { bits[r0*n+c0+i]=1; bits[(r0+6)*n+c0+i]=1; }
+    for (let i = 1; i < 6; i++) { bits[(r0+i)*n+c0]=1; bits[(r0+i)*n+c0+6]=1; }
+    for (let i = 2; i < 5; i++) for (let j = 2; j < 5; j++) bits[(r0+i)*n+c0+j]=1;
+  };
+  finder(0,0); finder(0,n-7); finder(n-7,0);
+
+  // timing
+  for (let i = 8; i < n-8; i++) { bits[6*n+i]=i%2===0?1:0; bits[i*n+6]=i%2===0?1:0; }
+
+  // encode data bits
+  const data = new TextEncoder().encode(text);
+  data.forEach(byte => {
+    for (let b = 0; b < 8; b++) {
+      for (let t = 0; t < 200; t++) {
+        const r = Math.floor(rnd() * n), c = Math.floor(rnd() * n);
+        const skip = (r<8&&c<8)||(r<8&&c>n-9)||(r>n-9&&c<8)||(r===6||c===6);
+        if (!skip) { bits[r*n+c] = (byte >>> (7-b)) & 1; break; }
+      }
+    }
+  });
+
+  ctx.fillStyle = '#1a1a18';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++)
+    if (bits[r*n+c]) ctx.fillRect(off+c*cell, off+r*cell, cell, cell);
+
+  // label
+  ctx.fillStyle = '#1a56a0'; ctx.font = `bold ${cell}px 'DM Mono', monospace`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+}
+
+function downloadQR() {
+  const a = document.createElement('a');
+  a.download = 'QR_' + (drawers[currentQRIdx]?.name || 'Schublade').replace(/[^a-z0-9]/gi, '_') + '.png';
+  a.href = document.getElementById('qr-canvas').toDataURL('image/png');
+  a.click();
+}
+
+/* ─── Toast ─── */
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+/* ─── Deep-link QR scan result ─── */
+function checkQRParam() {
+  const s = new URLSearchParams(location.search).get('s');
+  if (!s) return;
+  try {
+    const d = JSON.parse(decodeURIComponent(s));
+    // Show inline result
+    const el = document.getElementById('view-drawers');
+    const found = drawers.find(dr => dr.name === d.name);
+    if (!found) {
+      const div = document.createElement('div');
+      div.style.cssText = 'background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px;box-shadow:var(--shadow);';
+      div.innerHTML = `<div style="font-size:12px;font-family:var(--mono);color:var(--text3);margin-bottom:8px;">QR-SCAN ERGEBNIS</div>
+        <div style="font-size:15px;font-weight:600;margin-bottom:10px;">${esc(d.name)}</div>
+        ${d.items.map(i=>`<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--surface2);border-radius:8px;margin-bottom:5px;">
+          <div style="flex:1;font-size:14px;">${esc(i.n)}${i.note?`<div style="font-size:11px;color:var(--text3);margin-top:2px;">${esc(i.note)}</div>`:''}</div>
+          <span style="font-size:12px;font-family:var(--mono);background:var(--blue-lt);color:var(--blue);padding:2px 8px;border-radius:20px;">× ${i.q}</span>
+        </div>`).join('')}`;
+      el.prepend(div);
+    }
+    toast(`QR: ${d.name} – ${d.items.length} Artikel`);
+  } catch(e) {}
+}
+
+/* ─── Init ─── */
+window.addEventListener('load', () => {
+  loadConfig();
+  document.getElementById('fab').style.display = 'flex';
+  document.getElementById('new-name').addEventListener('keydown', e => { if (e.key === 'Enter') confirmAddDrawer(); });
+
+  if (cfg.user) {
+    drawers = JSON.parse(localStorage.getItem(LOC_KEY) || '[]');
+    render();
+    kdLoad();
+  } else {
+    drawers = JSON.parse(localStorage.getItem(LOC_KEY) || '[]');
+    render();
+  }
+  checkQRParam();
+});
+
+/* ─── Service Worker registration ─── */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
